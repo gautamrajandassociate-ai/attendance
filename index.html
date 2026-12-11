@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c8371e">
+<title>GRA Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#6b655e,#a59e95);--line:light-dark(#d6d1c9,#38332e);--acc:#c8371e;--ok:#1d7a46;--warn:#b26a00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:#141210;color:#f1ede7;padding:14px 16px;display:flex;align-items:center;gap:12px}
+header b{font-size:18px}header .sp{flex:1}
+header button{background:none;border:1px solid #57514a;color:#f1ede7;min-height:36px;padding:0 12px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:34px;line-height:1.05;margin:8px 0 4px}
+h2{font-size:20px;margin:24px 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+button,.btn{font:inherit;font-weight:500;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{width:100%;min-height:96px;font-size:24px;font-weight:700;border-radius:14px}
+label{display:block;font-size:14px;font-weight:500;margin:12px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+textarea{min-height:84px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:4px}
+.tabs button{flex:none;min-height:40px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0;white-space:nowrap}
+.p-ok{background:#1d7a4622;border-color:#1d7a46;color:light-dark(#145533,#7fd3a4)}
+.p-bad{background:#c8371e22;border-color:#c8371e;color:light-dark(#9a2814,#ff9a85)}
+.p-warn{background:#b26a0022;border-color:#b26a00;color:light-dark(#7a4900,#ffc266)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 4px;font-size:17px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:28px;line-height:1.1}
+table{width:100%;border-collapse:collapse;background:var(--panel);font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;background:light-dark(#f3f1ed,#2a2622)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+a{color:var(--acc)}
+.msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141210;color:#fff;padding:12px 18px;border-radius:10px;max-width:92vw;z-index:9;box-shadow:0 6px 24px #0005}
+.msg.err{background:var(--acc)}
+.hide{display:none!important}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+dialog{border:0;border-radius:12px;padding:20px;background:var(--panel);color:var(--ink);width:min(440px,92vw)}
+dialog::backdrop{background:#0007}
+.clock{font-size:52px;font-weight:700;line-height:1;margin:6px 0}
+#print{display:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 8px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}h1{font-size:28px}}
+@media print{body{background:#fff;color:#000}header,main,.msg{display:none!important}#print{display:block;font-size:12px}#print table{font-size:11px;background:#fff}#print th{background:#eee}.slip{page-break-after:always;padding:10px 0;max-width:560px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><b>Gautam Raj and Associates</b><span class="sp"></span><span id="who" class="mute"></span><button id="out" class="hide">Log out</button></header>
+<main id="app"><p class="mute">Loading…</p></main>
+<div id="print"></div>
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<script>
+{
+/* ======= Paste your Apps Script Web app URL here ======= */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzZQZr-i3-YT47p7i-REhxugDaAETB2XstwEv9oxC0NxCu37cmJEC-WQrM3eihpKNp1aw/exec';
+/* ======================================================= */
+
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u) : '';
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let token = store.get('gra_token'), user = null, state = {}, tab = store.get('gra_tab') || '';
+const LEAVE_TYPES = ['Paid leave','Sick leave','Unpaid leave','Half day','Time out'];
+const STATUS = ['Completed','In Progress','Pending','Not Started'];
+
+function toast(t, err){const d=document.createElement('div');d.className='msg'+(err?' err':'');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),err?5000:2600)}
+
+async function api(action, data={}){
+  if(!/^https:\/\//.test(API_URL)) throw new Error('The app is not connected yet. Put the Web app URL into index.html (see the setup guide).');
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 30000);
+  try{
+    const r = await fetch(API_URL,{method:'POST',body:JSON.stringify({action,token,...data}),headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ctl.signal});
+    const j = await r.json();
+    if(!j.ok){ if(/log in/i.test(j.error)){ token=null; store.set('gra_token',null); } throw new Error(j.error||'Something went wrong'); }
+    return j;
+  }catch(e){ if(e.name==='AbortError') throw new Error('No reply from the server. Check your internet and try again.'); throw e; }
+  finally{ clearTimeout(t); }
+}
+async function run(btn, fn){ const old=btn&&btn.textContent; if(btn){btn.disabled=true;btn.textContent='Please wait…'} try{ return await fn() }catch(e){ toast(e.message,true); if(!token) boot(); } finally{ if(btn){btn.disabled=false;btn.textContent=old} } }
+
+function getLocation(){
+  return new Promise(res=>{
+    if(!navigator.geolocation) return res({});
+    navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),
+      e=>{ toast(e.code===1?'Location is blocked. Allow location for this site in your phone settings.':'Could not get location. Saved without it.',true); res({}) },
+      {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  });
+}
+const pill = (t, k='') => `<span class="pill ${k}">${esc(t)}</span>`;
+const flagPills = f => String(f||'').split(', ').filter(Boolean).map(x=>pill(x, /Late|Away|No location/.test(x)?'p-bad':'p-warn')).join('');
+const statusPill = s => pill(s, s==='Approved'||s==='Verified'||s==='Completed'?'p-ok':s==='Rejected'||s==='Flagged'?'p-bad':s==='Pending'||s==='To review'?'p-warn':'');
+const fmtD = d => { if(!d) return ''; const [y,m,dd]=d.split('-').map(Number); return new Date(y,m-1,dd).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}) };
+const localToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') };
+const addDays = (s,n) => { const [y,m,d]=s.split('-').map(Number); const x=new Date(y,m-1,d+n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0') };
+function setTab(t){ tab=t; store.set('gra_tab',t); render(); }
+function tabs(list){ return `<div class="tabs" role="tablist">${list.map(([k,l])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${esc(l)}</button>`).join('')}</div>` }
+
+/* ---------------- login ---------------- */
+async function boot(){
+  $('#out').classList.toggle('hide', !token); $('#who').textContent='';
+  if(token){
+    try{ const d=await api('myData'); user=d.user; state.my=d; if(user.role==='admin'){ if(!['today','requests','stamps','work','payroll','staff'].includes(tab)) tab='today'; await loadAdmin(); } else if(!['home','leave','history'].includes(tab)) tab='home'; $('#who').textContent=user.name; $('#out').classList.remove('hide'); render(); return; }
+    catch(e){ toast(e.message,true); }
+  }
+  token=null; loginView();
+}
+async function loginView(){
+  $('#out').classList.add('hide');
+  app.innerHTML = `<h1>Staff attendance</h1><p class="mute">Check in, check out and ask for leave from your phone.</p>
+  <form class="panel" id="lf"><label for="ln">Your name</label><select id="ln" required><option value="">Loading names…</option></select>
+  <label for="lp">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" required>
+  <p><button class="pri" style="width:100%">Log in</button></p></form>`;
+  try{ const d=await api('names'); $('#ln').innerHTML='<option value="">Choose your name</option>'+d.names.map(n=>`<option>${esc(n)}</option>`).join(''); const last=store.get('gra_name'); if(last) $('#ln').value=last; }
+  catch(e){ $('#ln').innerHTML='<option value="">Could not load names</option>'; toast(e.message,true); }
+  $('#lf').onsubmit = ev => { ev.preventDefault(); run(ev.submitter, async()=>{
+    const d=await api('login',{name:$('#ln').value,pin:$('#lp').value}); token=d.token; store.set('gra_token',token); store.set('gra_name',$('#ln').value);
+    if(d.mustChangePin) await pinDialog(true); boot();
+  })};
+}
+function pinDialog(first){
+  return new Promise(done=>{
+    $('#dlgBody').innerHTML=`<h2 style="margin-top:0">${first?'Set your own PIN':'Change PIN'}</h2>${first?'<p class="mute">You logged in with a starting PIN. Choose your own 4 to 6 digit PIN.</p>':''}
+    <form id="pf"><label for="p0">Current PIN</label><input id="p0" type="password" inputmode="numeric" required>
+    <label for="p1">New PIN</label><input id="p1" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required>
+    <p class="row"><button type="button" id="pc">Later</button><button class="pri">Save PIN</button></p></form>`;
+    if(first) $('#p0').value=$('#lp')?.value||'';
+    const dlg=$('#dlg'); dlg.showModal();
+    $('#pc').onclick=()=>{dlg.close();done()};
+    $('#pf').onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{await api('changePin',{oldPin:$('#p0').value,newPin:$('#p1').value});toast('PIN saved');dlg.close();done()})};
+  });
+}
+$('#out').onclick = async()=>{ try{await api('logout')}catch(e){} token=null; store.set('gra_token',null); user=null; boot(); };
+
+/* ---------------- staff views ---------------- */
+function render(){ if(!user) return; user.role==='admin' ? renderAdmin() : renderStaff(); }
+
+function renderStaff(){
+  const d=state.my, s=d.stamp, t=d.today;
+  let body='';
+  if(tab==='home'){
+    let action;
+    if(d.leaveToday && d.leaveToday.Type && d.leaveToday.Type!=='Time out' && d.leaveToday.Type!=='Half day' && !s){
+      action=`<div class="panel"><b>You are on ${esc(d.leaveToday.Type.toLowerCase())} today.</b><p class="mute">Approved by admin. Enjoy your day.</p></div>`;
+    } else if(!s){
+      action=`<div class="panel"><label for="ci">Client or place (optional)</label><input id="ci" placeholder="Office, or client name"><p><button class="pri big" id="bin">Check in</button></p><p class="mute">Your phone will ask to share your location. Tap Allow.</p></div>`;
+    } else if(!s['Check Out']){
+      action=`<div class="panel"><p>Checked in at <b>${esc(s['Check In'])}</b> ${flagPills(s.Flags)}</p>
+      <label for="cl">Client</label><input id="cl" value="${esc(s.Client)}" placeholder="Client name">
+      <label for="wd">Work done today</label><textarea id="wd" required placeholder="What did you work on?">${esc(s['Work Done'])}</textarea>
+      <label for="ws">Work status</label><select id="ws">${STATUS.map(x=>`<option ${x===(s['Work Status']||'In Progress')?'selected':''}>${x}</option>`).join('')}</select>
+      <label for="rm">Remarks (optional)</label><input id="rm" value="${esc(s.Remarks)}">
+      <p><button class="dark big" id="bout">Check out</button></p></div>`;
+    } else {
+      action=`<div class="panel"><b>Day complete.</b> In ${esc(s['Check In'])}, out ${esc(s['Check Out'])}, ${esc(s.Hours)} hours. ${flagPills(s.Flags)}
+      <p class="mute">${esc(s.Client)} · ${esc(s['Work Done'])} · ${esc(s['Work Status'])}</p></div>`;
+    }
+    body=`<p class="mute">${esc(fmtD(t.date))} · BS ${esc(t.bs)} (${esc(t.month)})</p><div class="clock" id="clk">${esc(t.time)}</div>${action}`;
+  }
+  if(tab==='leave'){
+    const today=localToday(), min=addDays(today,0);
+    body=`<form class="panel" id="rf"><h2 style="margin-top:0">Ask for leave or time out</h2>
+    <label for="rt">Type</label><select id="rt">${LEAVE_TYPES.map(x=>`<option>${x}</option>`).join('')}</select>
+    <div class="row"><div><label for="rfr">From date</label><input type="date" id="rfr" min="${min}" value="${addDays(today,d.noticeDays)}" required></div>
+    <div id="toWrap"><label for="rto">To date</label><input type="date" id="rto" min="${min}" value="${addDays(today,d.noticeDays)}"></div></div>
+    <div class="row hide" id="timeWrap"><div><label for="rft">Out at</label><input type="time" id="rft"></div><div><label for="rtt">Back at</label><input type="time" id="rtt"></div></div>
+    <p class="mute" id="days"></p>
+    <label for="rr">Reason</label><textarea id="rr" required placeholder="Why do you need this?"></textarea>
+    <p class="mute">Please ask for leave at least ${d.noticeDays} days before. Late requests are marked "short notice" for the admin.</p>
+    <p><button class="pri" style="width:100%">Send request</button></p></form>
+    <h2>My requests</h2>${d.requests.length?d.requests.map(q=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><b>${esc(q.Type)}</b>${statusPill(q.Status)}</div>
+      <div>${esc(fmtD(q['From Date']))}${q['To Date']&&q['To Date']!==q['From Date']?' to '+esc(fmtD(q['To Date'])):''}${q.Type==='Time out'?' · '+esc(q['From Time'])+' to '+esc(q['To Time']):' · '+esc(q.Days)+' day(s)'}</div>
+      <div class="mute">${esc(q.Reason)}</div>${q['Admin Note']?`<div>Admin: ${esc(q['Admin Note'])}</div>`:''}
+      ${q.Status==='Pending'?`<p><button data-cancel="${esc(q.ID)}">Cancel request</button></p>`:''}</div>`).join(''):'<p class="mute">No requests yet.</p>'}`;
+  }
+  if(tab==='history'){
+    body=`<h2>My last ${d.stamps.length} days</h2><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Hours</th><th>Client</th><th>Work</th><th>Status</th><th>Flags</th></tr></thead><tbody>
+    ${d.stamps.map(s=>`<tr><td>${esc(fmtD(s.Date))}<br><span class="mute">${esc(s['BS Date'])}</span></td><td>${esc(s['Check In'])}</td><td>${esc(s['Check Out'])}</td><td class="n">${esc(s.Hours)}</td><td>${esc(s.Client)}</td><td>${esc(s['Work Done'])}</td><td>${esc(s['Work Status'])}</td><td>${flagPills(s.Flags)} ${statusPill(s.Review)}</td></tr>`).join('')||'<tr><td colspan="8">Nothing yet.</td></tr>'}</tbody></table></div>`;
+  }
+  app.innerHTML = `<h1>Hello, ${esc(user.name.split(' ')[0])}</h1>${tabs([['home','Today'],['leave','Leave & time out'],['history','My history']])}${body}
+  <p style="margin-top:28px"><button id="cp">Change my PIN</button></p>`;
+  bindStaff();
+}
+function bindStaff(){
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  $('#cp').onclick=()=>pinDialog(false);
+  const bin=$('#bin'); if(bin) bin.onclick=()=>run(bin,async()=>{ const L=await getLocation(); state.my=await api('checkIn',{...L,client:$('#ci').value}); toast('Checked in'); render(); });
+  const bout=$('#bout'); if(bout) bout.onclick=()=>{ if(!$('#wd').value.trim()) return toast('Please write the work you did today.',true); run(bout,async()=>{ const L=await getLocation(); state.my=await api('checkOut',{...L,client:$('#cl').value,workDone:$('#wd').value,workStatus:$('#ws').value,remarks:$('#rm').value}); toast('Checked out'); render(); }) };
+  const rf=$('#rf');
+  if(rf){
+    const upd=()=>{ const t=$('#rt').value; $('#toWrap').classList.toggle('hide',t==='Half day'||t==='Time out'); $('#timeWrap').classList.toggle('hide',t!=='Time out');
+      if($('#rto').value<$('#rfr').value) $('#rto').value=$('#rfr').value;
+      const nd=Math.round((new Date($('#rfr').value)-new Date(localToday()))/864e5);
+      $('#days').textContent = isFinite(nd) ? (nd<state.my.noticeDays?`Short notice: only ${nd} day(s) ahead.`:`${nd} days ahead.`) : ''; };
+    ['rt','rfr','rto'].forEach(i=>$('#'+i).addEventListener('change',upd)); upd();
+    rf.onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{ state.my=await api('request',{type:$('#rt').value,from:$('#rfr').value,to:$('#rto').value,fromTime:$('#rft').value,toTime:$('#rtt').value,reason:$('#rr').value}); toast('Request sent to admin'); render(); })};
+  }
+  app.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>run(b,async()=>{ state.my=await api('cancelRequest',{id:b.dataset.cancel}); render(); }));
+}
+setInterval(()=>{ const c=$('#clk'); if(c){ const d=new Date(); c.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); } },10000);
+
+/* ---------------- admin ---------------- */
+async function loadAdmin(from,to){ state.dash=await api('dashboard',{from:from||state.dash?.from,to:to||state.dash?.to}); }
+
+function renderAdmin(){
+  const D=state.dash, pend=D.requests.filter(q=>q.Status==='Pending').length;
+  const head=`<h1>Admin dashboard</h1><p class="mute">${esc(fmtD(D.today.date))} · BS ${esc(D.today.bs)} · ${esc(D.today.month)}</p>
+  ${tabs([['today','Today'],['requests','Requests'+(pend?` (${pend})`:'')],['stamps','Stamps'],['work','Work done'],['payroll','Payroll'],['staff','Staff & PINs']])}`;
+  const range=`<form class="row panel" id="rg"><div><label for="f1">From</label><input type="date" id="f1" value="${esc(D.from)}"></div><div><label for="f2">To</label><input type="date" id="f2" value="${esc(D.to)}"></div>
+    <div><label for="fm">BS month</label><select id="fm"><option value="">Pick a month</option>${D.months.map(m=>`<option value="${esc(m.start)}|${esc(m.end)}">${esc(m.label)}</option>`).join('')}</select></div>
+    <div style="align-self:end"><button class="dark" style="width:100%">Show</button></div></form>`;
+  let body='';
+  if(tab==='today'){
+    const c={in:0,out:0,leave:0,none:0};
+    const cards=D.board.map(b=>{ const s=b.stamp; let st,k;
+      if(s&&s['Check Out']){st='Checked out';k='p-ok';c.out++} else if(s){st='Working';k='p-ok';c.in++} else if(b.leave&&b.leave.Type!=='Time out'){st=b.leave.Type;k='p-warn';c.leave++} else {st='Not checked in';k='p-bad';c.none++}
+      return `<div class="card"><h3>${esc(b.name)}</h3>${pill(st,k)} ${s?flagPills(s.Flags):''}
+      ${s?`<div>In <b>${esc(s['Check In'])}</b>${s['In Map']?` · <a href="${safeUrl(s['In Map'])}" target="_blank" rel="noopener">map</a>`:''}${s['In Distance (m)']?` · ${esc(s['In Distance (m)'])} m from office`:''}</div>
+      ${s['Check Out']?`<div>Out <b>${esc(s['Check Out'])}</b> · ${esc(s.Hours)} h${s['Out Map']?` · <a href="${safeUrl(s['Out Map'])}" target="_blank" rel="noopener">map</a>`:''}</div>`:''}
+      ${s.Client||s['Work Done']?`<div class="mute">${esc(s.Client)}${s['Work Done']?' · '+esc(s['Work Done']):''}${s['Work Status']?' · '+esc(s['Work Status']):''}</div>`:''}`:''}
+      ${b.leave&&b.leave.Type==='Time out'?`<div class="mute">Time out ${esc(b.leave['From Time'])}–${esc(b.leave['To Time'])}</div>`:''}</div>` }).join('');
+    body=`<div class="kpi"><div><b>${c.in}</b>Working now</div><div><b>${c.out}</b>Checked out</div><div><b>${c.leave}</b>On leave</div><div><b>${c.none}</b>Not checked in</div><div><b>${pend}</b>Requests waiting</div></div>
+    <h2>Staff today</h2><div class="grid">${cards}</div>${!D.settings['Office Latitude']?'<p class="panel">Tip: put your office location in the Settings tab of the Google Sheet so the app can flag check-ins away from the office.</p>':''}`;
+  }
+  if(tab==='requests'){
+    const p=D.requests.filter(q=>q.Status==='Pending'), o=D.requests.filter(q=>q.Status!=='Pending');
+    const card=q=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><b>${esc(q.Employee)} · ${esc(q.Type)}</b>${statusPill(q.Status)}</div>
+      <div>${esc(fmtD(q['From Date']))}${q['To Date']&&q['To Date']!==q['From Date']?' to '+esc(fmtD(q['To Date'])):''}${q.Type==='Time out'?' · '+esc(q['From Time'])+' to '+esc(q['To Time']):' · '+esc(q.Days)+' day(s)'}
+      ${Number(q['Notice Days'])<Number(D.settings['Leave Notice Days']||2)&&q.Type!=='Time out'?pill('Short notice: '+q['Notice Days']+' day(s)','p-warn'):''}</div>
+      <div>${esc(q.Reason)}</div><div class="mute">Sent ${esc(q['Submitted At'])}${q['Decided At']?' · decided '+esc(q['Decided At']):''}${q['Admin Note']?' · note: '+esc(q['Admin Note']):''}</div>
+      ${q.Status==='Pending'?`<label for="n_${esc(q.ID)}">Note to staff (optional)</label><input id="n_${esc(q.ID)}"><p class="row"><button class="pri" data-dec="Approved" data-id="${esc(q.ID)}">Approve</button><button data-dec="Rejected" data-id="${esc(q.ID)}">Reject</button></p>`:''}</div>`;
+    body=`<h2>Waiting for you (${p.length})</h2>${p.map(card).join('')||'<p class="mute">Nothing waiting.</p>'}<h2>Decided in this period</h2>${range}${o.map(card).join('')||'<p class="mute">None.</p>'}`;
+  }
+  if(tab==='stamps'){
+    body=`${range}<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Employee</th><th>In</th><th>Out</th><th class="n">Hours</th><th>Location</th><th>Flags</th><th>Attendance</th><th>Review</th></tr></thead><tbody>
+    ${D.stamps.map(s=>`<tr><td>${esc(fmtD(s.Date))}<br><span class="mute">${esc(s['BS Date'])}</span></td><td>${esc(s.Employee)}</td><td>${esc(s['Check In'])}</td><td>${esc(s['Check Out'])||pill('Not out','p-warn')}</td><td class="n">${esc(s.Hours)}</td>
+      <td>${s['In Map']?`<a href="${safeUrl(s['In Map'])}" target="_blank" rel="noopener">In</a>`:''} ${s['Out Map']?`<a href="${safeUrl(s['Out Map'])}" target="_blank" rel="noopener">Out</a>`:''} ${s['In Distance (m)']?`<span class="mute">${esc(s['In Distance (m)'])} m</span>`:''}</td>
+      <td>${flagPills(s.Flags)}</td><td><select data-att="${esc(s.ID)}" aria-label="Attendance">${['Present','Half Day','Absent'].map(x=>`<option ${x===s.Attendance?'selected':''}>${x}</option>`).join('')}</select></td>
+      <td>${statusPill(s.Review)} ${s.Review!=='Verified'?`<button data-rev="Verified" data-id="${esc(s.ID)}">Verify</button>`:''} ${s.Review!=='Flagged'?`<button data-rev="Flagged" data-id="${esc(s.ID)}">Flag</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9">No stamps in this period.</td></tr>'}</tbody></table></div>
+    <p class="row"><button id="csvS">Download stamps (CSV)</button></p>`;
+  }
+  if(tab==='work'){
+    const by={}; D.staff.forEach(s=>by[s.name]={days:0,half:0,hours:0,late:0,away:0,Completed:0,'In Progress':0,Pending:0,'Not Started':0,clients:new Set()});
+    D.stamps.forEach(s=>{const b=by[s.Employee]; if(!b) return; if(s.Attendance==='Half Day') b.half++; else if(s.Attendance!=='Absent') b.days++; b.hours+=+s.Hours||0; if(/Late/.test(s.Flags)) b.late++; if(/Away/.test(s.Flags)) b.away++; if(b[s['Work Status']]!=null) b[s['Work Status']]++; if(s.Client) b.clients.add(s.Client.trim().toLowerCase());});
+    const leaves=D.requests.filter(q=>q.Status==='Approved'&&q.Type!=='Time out');
+    const max=Math.max(1,...Object.values(by).map(b=>b.Completed+b['In Progress']+b.Pending+b['Not Started']));
+    body=`${range}<div class="scroll"><table><thead><tr><th>Employee</th><th class="n">Days</th><th class="n">Half</th><th class="n">Leave days</th><th class="n">Hours</th><th class="n">Late</th><th class="n">Away</th><th class="n">Clients</th><th style="min-width:160px">Work status</th></tr></thead><tbody>
+    ${Object.entries(by).map(([n,b])=>{const tot=b.Completed+b['In Progress']+b.Pending+b['Not Started'];const lv=leaves.filter(q=>q.Employee===n).reduce((a,q)=>a+(+q.Days||0),0);
+      return `<tr><td>${esc(n)}</td><td class="n">${b.days}</td><td class="n">${b.half}</td><td class="n">${lv}</td><td class="n">${b.hours.toFixed(1)}</td><td class="n">${b.late}</td><td class="n">${b.away}</td><td class="n">${b.clients.size}</td>
+      <td><div class="bar" style="width:${tot/max*100}%" title="${b.Completed} completed, ${b['In Progress']} in progress, ${b.Pending} pending, ${b['Not Started']} not started"><i style="flex:${b.Completed};background:var(--ok)"></i><i style="flex:${b['In Progress']};background:#2f6fd6"></i><i style="flex:${b.Pending};background:var(--warn)"></i><i style="flex:${b['Not Started']};background:var(--acc)"></i></div><span class="mute">${b.Completed} done · ${b['In Progress']} in progress · ${b.Pending} pending</span></td></tr>`}).join('')}</tbody></table></div>
+    <h2>Daily work log</h2><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Employee</th><th>Client</th><th>Work done</th><th>Status</th><th>Remarks</th></tr></thead><tbody>
+    ${D.stamps.map(s=>`<tr><td>${esc(fmtD(s.Date))}</td><td>${esc(s.Employee)}</td><td>${esc(s.Client)}</td><td>${esc(s['Work Done'])}</td><td>${s['Work Status']?statusPill(s['Work Status']):''}</td><td>${esc(s.Remarks)}</td></tr>`).join('')||'<tr><td colspan="6">No work logged in this period.</td></tr>'}</tbody></table></div>`;
+  }
+  if(tab==='payroll'){
+    const P=state.pay;
+    if(!P){ body='<p class="mute">Loading payroll…</p>'; setTimeout(()=>loadPay(),0); }
+    else{
+      const money=n=>Number(n||0).toLocaleString('en-IN');
+      const tot=k=>P.rows.reduce((a,r)=>a+(+r[k]||0),0);
+      body=`<div class="row panel"><div><label for="pm">Month</label><select id="pm">${P.months.map(m=>`<option ${m===P.month?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
+      <div style="align-self:end"><button id="csvP">Download CSV (Excel)</button></div><div style="align-self:end"><button id="prS">Print salary sheet</button></div><div style="align-self:end"><button id="prP">Print payslips</button></div></div>
+      ${P.inProgress?`<p class="panel">${esc(P.month)} is still running (${esc(fmtD(P.start))} to ${esc(fmtD(P.end))}). Days not yet worked are left out, so pay will grow until the month ends.</p>`:''}
+      <div class="kpi"><div><b>${money(tot('Earned Salary'))}</b>Earned (NPR)</div><div><b>${money(tot('Advance')+tot('Other Deductions'))}</b>Deductions</div><div><b>${money(tot('Net Pay'))}</b>Net pay</div></div>
+      <h2>Salary sheet, ${esc(P.month)}</h2><div class="scroll"><table><thead><tr><th>Employee</th><th class="n">Monthly salary</th><th class="n">Days in month</th><th class="n">Present</th><th class="n">Half</th><th class="n">Paid leave</th><th class="n">Unpaid</th><th class="n">Sat/Hol</th><th class="n">Absent</th><th class="n">Days paid</th><th class="n">Earned</th><th class="n">Advance</th><th class="n">Other ded.</th><th class="n">Net pay</th><th></th></tr></thead><tbody>
+      ${P.rows.map((r,i)=>`<tr><td>${esc(r.Employee)}</td><td class="n">${money(r['Monthly Salary'])||'<span class="mute">set</span>'}</td><td class="n">${r['Days in Month']}</td><td class="n">${r.Present}</td><td class="n">${r['Half Day']}</td><td class="n">${r['Paid Leave']}</td><td class="n">${r['Unpaid Leave']}</td><td class="n">${r.Saturday+r.Holiday}</td><td class="n">${r.Absent}</td><td class="n"><b>${r['Days Paid']}</b></td><td class="n">${money(r['Earned Salary'])}</td><td class="n">${money(r.Advance)}</td><td class="n">${money(r['Other Deductions'])}</td><td class="n"><b>${money(r['Net Pay'])}</b></td><td><button data-edit="${i}">Edit</button></td></tr>`).join('')}
+      <tr><th>Total</th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th class="n">${money(tot('Earned Salary'))}</th><th class="n">${money(tot('Advance'))}</th><th class="n">${money(tot('Other Deductions'))}</th><th class="n">${money(tot('Net Pay'))}</th><th></th></tr></tbody></table></div>
+      <p class="mute">Days paid = present + half days × 0.5 + paid/sick leave + Saturdays + holidays. Earned = monthly salary ÷ days in month × days paid. Add public holidays in the Holidays tab of the Google Sheet. Put SSF, tax or other cuts under Other deductions.</p>`;
+    }
+  }
+  if(tab==='staff'){
+    body=`<h2>Staff logins</h2><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Starting PIN</th><th></th></tr></thead><tbody>
+    ${D.staff.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.initialPin?`<b>${esc(s.initialPin)}</b> <span class="mute">(not changed yet)</span>`:'<span class="mute">Changed by staff</span>'}</td><td><button data-reset="${esc(s.name)}">Reset PIN</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="mute">Give each person their starting PIN. They set their own on first login. To add or remove staff, edit the Staff tab of the Google Sheet.</p>
+    <p><button id="cp">Change my own PIN</button></p>`;
+  }
+  app.innerHTML=head+body; bindAdmin();
+}
+
+async function loadPay(month){ await run(null,async()=>{ state.pay=await api('payroll',{month:month||state.pay?.month}); if(tab==='payroll') renderAdmin(); }); }
+
+function bindAdmin(){
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{ tab=b.dataset.tab; store.set('gra_tab',tab); if(tab==='payroll') state.pay=null; renderAdmin(); });
+  const rg=$('#rg'); if(rg){ $('#fm').onchange=()=>{const [a,b]=$('#fm').value.split('|'); if(a){$('#f1').value=a;$('#f2').value=b;}}; rg.onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{await loadAdmin($('#f1').value,$('#f2').value);renderAdmin()})}; }
+  app.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>run(b,async()=>{ await api('decide',{id:b.dataset.id,decision:b.dataset.dec,note:$('#n_'+b.dataset.id)?.value||''}); toast(b.dataset.dec); await loadAdmin(); renderAdmin(); }));
+  app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>run(b,async()=>{ const r=await api('review',{id:b.dataset.id,review:b.dataset.rev}); patchStamp(r.stamp); renderAdmin(); }));
+  app.querySelectorAll('[data-att]').forEach(s=>s.onchange=()=>run(null,async()=>{ const r=await api('review',{id:s.dataset.att,attendance:s.value}); patchStamp(r.stamp); toast('Saved'); }));
+  app.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>run(b,async()=>{ const r=await api('resetPin',{name:b.dataset.reset}); toast('New starting PIN for '+b.dataset.reset+': '+r.pin); await loadAdmin(); renderAdmin(); }));
+  const cp=$('#cp'); if(cp) cp.onclick=()=>pinDialog(false);
+  const csvS=$('#csvS'); if(csvS) csvS.onclick=()=>download('stamps_'+state.dash.from+'_to_'+state.dash.to+'.csv',toCSV(state.dash.stamps,['Date','BS Date','Employee','Check In','Check Out','Hours','Attendance','Client','Work Done','Work Status','Remarks','Flags','Review','In Map','Out Map','Admin Note']));
+  const pm=$('#pm'); if(pm) pm.onchange=()=>{ state.pay=null; renderAdmin(); loadPay(pm.value); };
+  const csvP=$('#csvP'); if(csvP) csvP.onclick=()=>download('payroll_'+state.pay.month.replace(' ','_')+'.csv',toCSV(state.pay.rows,['Employee','BS Month','Monthly Salary','Days in Month','Present','Half Day','Paid Leave','Unpaid Leave','Saturday','Holiday','Absent','Days Worked','Days Paid','Earned Salary','Advance','Other Deductions','Net Pay','Hours','Completed','In Progress','Pending','Clients Served','Remarks']));
+  const prS=$('#prS'); if(prS) prS.onclick=()=>printSheet(false);
+  const prP=$('#prP'); if(prP) prP.onclick=()=>printSheet(true);
+  app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editPay(state.pay.rows[+b.dataset.edit]));
+}
+function patchStamp(s){ const i=state.dash.stamps.findIndex(x=>x.ID===s.ID); if(i>=0) state.dash.stamps[i]=s; }
+
+function editPay(r){
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">${esc(r.Employee)}, ${esc(r['BS Month'])}</h2><form id="ef">
+  <label for="e0">Monthly salary (NPR)</label><input id="e0" type="number" min="0" value="${esc(r['Monthly Salary'])}">
+  <label for="e1">Advance taken this month</label><input id="e1" type="number" min="0" value="${esc(r.Advance)}">
+  <label for="e2">Other deductions (SSF, tax, etc.)</label><input id="e2" type="number" min="0" value="${esc(r['Other Deductions'])}">
+  <label for="e3">Remarks</label><input id="e3" value="${esc(r.Remarks)}">
+  <p class="row"><button type="button" id="ec">Cancel</button><button class="pri">Save</button></p></form>`;
+  const dlg=$('#dlg'); dlg.showModal(); $('#ec').onclick=()=>dlg.close();
+  $('#ef').onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{
+    if(+$('#e0').value!==+r['Monthly Salary']) await api('saveSalary',{name:r.Employee,salary:$('#e0').value});
+    state.pay=await api('saveAdjustment',{name:r.Employee,month:r['BS Month'],advance:$('#e1').value,other:$('#e2').value,remarks:$('#e3').value});
+    dlg.close(); toast('Saved'); renderAdmin(); })};
+}
+
+function toCSV(rows,cols){ const q=v=>{v=String(v??''); if(/^[=+\-@]/.test(v)) v="'"+v; return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}; return '﻿'+[cols.join(','),...rows.map(r=>cols.map(c=>q(r[c])).join(','))].join('\r\n'); }
+function download(name,text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000); }
+function printSheet(slips){
+  const P=state.pay, m=n=>Number(n||0).toLocaleString('en-IN'), office=esc(P.office||'Gautam Raj and Associates');
+  $('#print').innerHTML = slips ? P.rows.map(r=>`<div class="slip"><h2>${office}</h2><h3>Payslip: ${esc(r['BS Month'])}</h3><p><b>${esc(r.Employee)}</b></p>
+    <table><tbody>${[['Monthly salary',m(r['Monthly Salary'])],['Days in month',r['Days in Month']],['Days present',r.Present],['Half days',r['Half Day']],['Paid leave',r['Paid Leave']],['Unpaid leave',r['Unpaid Leave']],['Saturdays and holidays',r.Saturday+r.Holiday],['Absent',r.Absent],['Days paid',r['Days Paid']],['Earned salary',m(r['Earned Salary'])],['Advance',m(r.Advance)],['Other deductions',m(r['Other Deductions'])],['Net pay (NPR)','<b>'+m(r['Net Pay'])+'</b>']].map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('')}</tbody></table>
+    <p style="margin-top:40px">Received by: ____________________ &nbsp; Date: ____________ &nbsp; Approved by: ____________________</p></div>`).join('')
+  : `<h2>${office}: Salary sheet, ${esc(P.month)}</h2><table><thead><tr><th>Employee</th><th>Salary</th><th>Days</th><th>Present</th><th>Half</th><th>Paid lv</th><th>Unpaid</th><th>Sat/Hol</th><th>Absent</th><th>Days paid</th><th>Earned</th><th>Advance</th><th>Other</th><th>Net pay</th><th>Signature</th></tr></thead><tbody>
+    ${P.rows.map(r=>`<tr><td>${esc(r.Employee)}</td><td class="n">${m(r['Monthly Salary'])}</td><td class="n">${r['Days in Month']}</td><td class="n">${r.Present}</td><td class="n">${r['Half Day']}</td><td class="n">${r['Paid Leave']}</td><td class="n">${r['Unpaid Leave']}</td><td class="n">${r.Saturday+r.Holiday}</td><td class="n">${r.Absent}</td><td class="n">${r['Days Paid']}</td><td class="n">${m(r['Earned Salary'])}</td><td class="n">${m(r.Advance)}</td><td class="n">${m(r['Other Deductions'])}</td><td class="n"><b>${m(r['Net Pay'])}</b></td><td style="width:90px"></td></tr>`).join('')}</tbody></table>`;
+  window.print();
+}
+
+boot();
+}
+</script>
+</body>
+</html>
