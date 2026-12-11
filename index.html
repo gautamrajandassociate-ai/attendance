@@ -51,6 +51,10 @@ a{color:var(--acc)}
 .msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141210;color:#fff;padding:12px 18px;border-radius:10px;max-width:92vw;z-index:9;box-shadow:0 6px 24px #0005}
 .msg.err{background:var(--acc)}
 .hide{display:none!important}
+.alert{border:1px solid var(--acc);background:#c8371e14;border-radius:10px;padding:12px 14px;margin:10px 0}
+.alert b{color:light-dark(#9a2814,#ff9a85)}
+.note{border:1px solid var(--warn);background:#b26a0014;border-radius:10px;padding:12px 14px;margin:10px 0}
+.mbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:8px 0}.mbar i{display:block;height:100%}
 .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;display:flex}
 .bar i{display:block;height:100%}
 dialog{border:0;border-radius:12px;padding:20px;background:var(--panel);color:var(--ink);width:min(440px,92vw)}
@@ -79,7 +83,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u) : '';
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let token = store.get('gra_token'), user = null, state = {}, tab = store.get('gra_tab') || '';
-const LEAVE_TYPES = ['Paid leave','Sick leave','Unpaid leave','Half day','Time out'];
+const LEAVE_TYPES = ['Leave','Sick leave','Half day','Time out'];
 const STATUS = ['Completed','In Progress','Pending','Not Started'];
 
 function toast(t, err){const d=document.createElement('div');d.className='msg'+(err?' err':'');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),err?5000:2600)}
@@ -118,7 +122,7 @@ function tabs(list){ return `<div class="tabs" role="tablist">${list.map(([k,l])
 async function boot(){
   $('#out').classList.toggle('hide', !token); $('#who').textContent='';
   if(token){
-    try{ const d=await api('myData'); user=d.user; state.my=d; if(user.role==='admin'){ if(!['today','requests','stamps','work','payroll','staff'].includes(tab)) tab='today'; await loadAdmin(); } else if(!['home','leave','history'].includes(tab)) tab='home'; $('#who').textContent=user.name; $('#out').classList.remove('hide'); render(); return; }
+    try{ const d=await api('myData'); user=d.user; state.my=d; if(user.role==='admin'){ if(!['today','requests','stamps','work','payroll','staff','settings'].includes(tab)) tab='today'; await loadAdmin(); } else if(!['home','leave','history'].includes(tab)) tab='home'; $('#who').textContent=user.name; $('#out').classList.remove('hide'); render(); return; }
     catch(e){ toast(e.message,true); }
   }
   token=null; loginView();
@@ -173,7 +177,10 @@ function renderStaff(){
       action=`<div class="panel"><b>Day complete.</b> In ${esc(s['Check In'])}, out ${esc(s['Check Out'])}, ${esc(s.Hours)} hours. ${flagPills(s.Flags)}
       <p class="mute">${esc(s.Client)} · ${esc(s['Work Done'])} · ${esc(s['Work Status'])}</p></div>`;
     }
-    body=`<p class="mute">${esc(fmtD(t.date))} · BS ${esc(t.bs)} (${esc(t.month)})</p><div class="clock" id="clk">${esc(t.time)}</div>${action}`;
+    const P=d.pattern; let rem='';
+    if(P&&(P.lateFlag||P.earlyFlag)) rem=`<div class="alert"><b>Reminder:</b> this month you checked in late ${P.late} time(s) and left early ${P.early} time(s). This has been flagged to the admin. Please follow office time.</div>`;
+    else if(P&&(P.late||P.early)) rem=`<div class="note">This month: late ${P.late} time(s), left early ${P.early} time(s). At ${P.limit} times it is flagged to the admin.</div>`;
+    body=`<p class="mute">${esc(fmtD(t.date))} · BS ${esc(t.bs)} (${esc(t.month)})</p><div class="clock" id="clk">${esc(t.time)}</div>${rem}${action}`;
   }
   if(tab==='leave'){
     const today=localToday(), min=addDays(today,0);
@@ -182,12 +189,13 @@ function renderStaff(){
     <div class="row"><div><label for="rfr">From date</label><input type="date" id="rfr" min="${min}" value="${addDays(today,d.noticeDays)}" required></div>
     <div id="toWrap"><label for="rto">To date</label><input type="date" id="rto" min="${min}" value="${addDays(today,d.noticeDays)}"></div></div>
     <div class="row hide" id="timeWrap"><div><label for="rft">Out at</label><input type="time" id="rft"></div><div><label for="rtt">Back at</label><input type="time" id="rtt"></div></div>
-    <p class="mute" id="days"></p>
+    <p class="mute" id="days"></p><div class="alert hide" id="shortW"><b>Short notice.</b> Leave should be asked at least ${d.noticeDays} days before. You can still send it, but it will be marked "Short notice" for the admin.</div>
     <label for="rr">Reason</label><textarea id="rr" required placeholder="Why do you need this?"></textarea>
-    <p class="mute">Please ask for leave at least ${d.noticeDays} days before. Late requests are marked "short notice" for the admin.</p>
+    <p class="mute">Ask at least ${d.noticeDays} days before. Leave is paid unless the admin marks it unpaid.</p>
     <p><button class="pri" style="width:100%">Send request</button></p></form>
     <h2>My requests</h2>${d.requests.length?d.requests.map(q=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><b>${esc(q.Type)}</b>${statusPill(q.Status)}</div>
       <div>${esc(fmtD(q['From Date']))}${q['To Date']&&q['To Date']!==q['From Date']?' to '+esc(fmtD(q['To Date'])):''}${q.Type==='Time out'?' · '+esc(q['From Time'])+' to '+esc(q['To Time']):' · '+esc(q.Days)+' day(s)'}</div>
+      <div>${/Short/.test(q.Flags||'')?pill('Short notice','p-bad'):''}${q.Status==='Approved'&&q.Paid?pill(q.Paid==='No'?'Unpaid':'Paid',q.Paid==='No'?'p-warn':'p-ok'):''}</div>
       <div class="mute">${esc(q.Reason)}</div>${q['Admin Note']?`<div>Admin: ${esc(q['Admin Note'])}</div>`:''}
       ${q.Status==='Pending'?`<p><button data-cancel="${esc(q.ID)}">Cancel request</button></p>`:''}</div>`).join(''):'<p class="mute">No requests yet.</p>'}`;
   }
@@ -209,7 +217,8 @@ function bindStaff(){
     const upd=()=>{ const t=$('#rt').value; $('#toWrap').classList.toggle('hide',t==='Half day'||t==='Time out'); $('#timeWrap').classList.toggle('hide',t!=='Time out');
       if($('#rto').value<$('#rfr').value) $('#rto').value=$('#rfr').value;
       const nd=Math.round((new Date($('#rfr').value)-new Date(localToday()))/864e5);
-      $('#days').textContent = isFinite(nd) ? (nd<state.my.noticeDays?`Short notice: only ${nd} day(s) ahead.`:`${nd} days ahead.`) : ''; };
+      const sh=isFinite(nd)&&nd<state.my.noticeDays&&t!=='Time out'; $('#shortW').classList.toggle('hide',!sh);
+      $('#days').textContent = isFinite(nd) ? `${nd} day(s) ahead.` : ''; };
     ['rt','rfr','rto'].forEach(i=>$('#'+i).addEventListener('change',upd)); upd();
     rf.onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{ state.my=await api('request',{type:$('#rt').value,from:$('#rfr').value,to:$('#rto').value,fromTime:$('#rft').value,toTime:$('#rtt').value,reason:$('#rr').value}); toast('Request sent to admin'); render(); })};
   }
@@ -223,30 +232,47 @@ async function loadAdmin(from,to){ state.dash=await api('dashboard',{from:from||
 function renderAdmin(){
   const D=state.dash, pend=D.requests.filter(q=>q.Status==='Pending').length;
   const head=`<h1>Admin dashboard</h1><p class="mute">${esc(fmtD(D.today.date))} · BS ${esc(D.today.bs)} · ${esc(D.today.month)}</p>
-  ${tabs([['today','Today'],['requests','Requests'+(pend?` (${pend})`:'')],['stamps','Stamps'],['work','Work done'],['payroll','Payroll'],['staff','Staff & PINs']])}`;
+  ${tabs([['today','Today'],['requests','Requests'+(pend?` (${pend})`:'')],['stamps','Stamps'],['work','Work done'],['payroll','Payroll'],['settings','Settings & holidays'],['staff','Staff & PINs']])}`;
   const range=`<form class="row panel" id="rg"><div><label for="f1">From</label><input type="date" id="f1" value="${esc(D.from)}"></div><div><label for="f2">To</label><input type="date" id="f2" value="${esc(D.to)}"></div>
     <div><label for="fm">BS month</label><select id="fm"><option value="">Pick a month</option>${D.months.map(m=>`<option value="${esc(m.start)}|${esc(m.end)}">${esc(m.label)}</option>`).join('')}</select></div>
     <div style="align-self:end"><button class="dark" style="width:100%">Show</button></div></form>`;
   let body='';
   if(tab==='today'){
-    const c={in:0,out:0,leave:0,none:0};
+    const c={in:0,out:0,leave:0,none:0}, M=D.month, Pt=D.patterns||{}, lim=+D.settings['Repeat Flag Count']||3;
+    const onLeave=[], where=[];
     const cards=D.board.map(b=>{ const s=b.stamp; let st,k;
-      if(s&&s['Check Out']){st='Checked out';k='p-ok';c.out++} else if(s){st='Working';k='p-ok';c.in++} else if(b.leave&&b.leave.Type!=='Time out'){st=b.leave.Type;k='p-warn';c.leave++} else {st='Not checked in';k='p-bad';c.none++}
+      if(s&&s['Check Out']){st='Checked out';k='p-ok';c.out++} else if(s){st='Working';k='p-ok';c.in++} else if(b.leave&&b.leave.Type!=='Time out'){st='On '+b.leave.Type.toLowerCase();k='p-warn';c.leave++;onLeave.push(b)} else {st='Not checked in';k='p-bad';c.none++}
+      const p=Pt[b.name]||{};
       return `<div class="card"><h3>${esc(b.name)}</h3>${pill(st,k)} ${s?flagPills(s.Flags):''}
       ${s?`<div>In <b>${esc(s['Check In'])}</b>${s['In Map']?` · <a href="${safeUrl(s['In Map'])}" target="_blank" rel="noopener">map</a>`:''}${s['In Distance (m)']?` · ${esc(s['In Distance (m)'])} m from office`:''}</div>
       ${s['Check Out']?`<div>Out <b>${esc(s['Check Out'])}</b> · ${esc(s.Hours)} h${s['Out Map']?` · <a href="${safeUrl(s['Out Map'])}" target="_blank" rel="noopener">map</a>`:''}</div>`:''}
-      ${s.Client||s['Work Done']?`<div class="mute">${esc(s.Client)}${s['Work Done']?' · '+esc(s['Work Done']):''}${s['Work Status']?' · '+esc(s['Work Status']):''}</div>`:''}`:''}
-      ${b.leave&&b.leave.Type==='Time out'?`<div class="mute">Time out ${esc(b.leave['From Time'])}–${esc(b.leave['To Time'])}</div>`:''}</div>` }).join('');
-    body=`<div class="kpi"><div><b>${c.in}</b>Working now</div><div><b>${c.out}</b>Checked out</div><div><b>${c.leave}</b>On leave</div><div><b>${c.none}</b>Not checked in</div><div><b>${pend}</b>Requests waiting</div></div>
-    <h2>Staff today</h2><div class="grid">${cards}</div>${!D.settings['Office Latitude']?'<p class="panel">Tip: put your office location in the Settings tab of the Google Sheet so the app can flag check-ins away from the office.</p>':''}`;
+      ${s.Client||s['Work Done']?`<div class="mute">Where: ${esc(s.Client||'not given')}${s['Work Done']?' · '+esc(s['Work Done']):''}${s['Work Status']?' · '+esc(s['Work Status']):''}</div>`:''}`:''}
+      ${b.leave?`<div class="mute">${esc(b.leave.Type)}${b.leave.Type==='Time out'?' '+esc(b.leave['From Time'])+'–'+esc(b.leave['To Time']):''}: ${esc(b.leave.Reason)}</div>`:''}
+      <div class="mute" style="margin-top:6px">This month: ${p.present||0} days in · late ${p.late||0} · left early ${p.early||0}</div></div>` }).join('');
+    const alerts=[];
+    Object.entries(Pt).forEach(([n,p])=>{
+      if(p.lateFlag) alerts.push(`<b>${esc(n)}</b> was late ${p.late} times this month (${p.lateDates.map(fmtD).map(esc).join(', ')}).`);
+      if(p.earlyFlag) alerts.push(`<b>${esc(n)}</b> left early ${p.early} times this month (${p.earlyDates.map(fmtD).map(esc).join(', ')}).`);
+      if(p.noOut>=2) alerts.push(`<b>${esc(n)}</b> forgot to check out ${p.noOut} times this month.`);
+    });
+    D.requests.filter(q=>q.Status==='Pending'&&/Short/.test(q.Flags||'')).forEach(q=>alerts.push(`<b>${esc(q.Employee)}</b> asked for ${esc(q.Type.toLowerCase())} on short notice (${esc(fmtD(q['From Date']))}).`));
+    const watch=Object.entries(Pt).filter(([n,p])=>!p.lateFlag&&!p.earlyFlag&&(p.late>=lim-1||p.early>=lim-1)).map(([n,p])=>`${esc(n)} (late ${p.late}, early ${p.early})`);
+    const pctW=M.days?M.workedSoFar/M.days*100:0, pctL=M.days?M.left/M.days*100:0, pctO=M.days?(M.offDays+M.holidays.length)/M.days*100:0;
+    body=`<div class="panel"><h2 style="margin:0 0 4px">${esc(M.label)}: ${M.days} days</h2>
+      <div class="mbar" title="Working days done, working days left, Saturdays and holidays"><i style="width:${pctW}%;background:var(--ink)"></i><i style="width:${pctL}%;background:var(--mute)"></i><i style="width:${pctO}%;background:var(--acc)"></i></div>
+      <div class="row mute"><span><b style="color:var(--ink)">${M.working}</b> working days (${M.workedSoFar} done, ${M.left} left)</span><span><b style="color:var(--ink)">${M.offDays}</b> Saturdays</span><span><b style="color:var(--ink)">${M.holidays.length}</b> holidays${M.holidays.length?': '+M.holidays.map(h=>esc(h.name)+' ('+esc(fmtD(h.date))+')').join(', '):''}</span></div></div>
+    <div class="kpi"><div><b>${c.in}</b>Working now</div><div><b>${c.out}</b>Checked out</div><div><b>${c.leave}</b>On leave</div><div><b>${c.none}</b>Not checked in</div><div><b>${pend}</b>Requests waiting</div></div>
+    <h2>Needs your attention</h2>${alerts.length?alerts.map(a=>`<div class="alert">${a}</div>`).join(''):'<p class="mute">Nothing flagged this month.</p>'}
+    ${watch.length?`<div class="note">Close to the limit of ${lim}: ${watch.join(', ')}</div>`:''}
+    <h2>Staff today</h2><div class="grid">${cards}</div>${!D.settings['Office Latitude']?'<p class="note">Set your office location under Settings & holidays so check-ins away from the office get flagged.</p>':''}`;
   }
   if(tab==='requests'){
     const p=D.requests.filter(q=>q.Status==='Pending'), o=D.requests.filter(q=>q.Status!=='Pending');
     const card=q=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><b>${esc(q.Employee)} · ${esc(q.Type)}</b>${statusPill(q.Status)}</div>
       <div>${esc(fmtD(q['From Date']))}${q['To Date']&&q['To Date']!==q['From Date']?' to '+esc(fmtD(q['To Date'])):''}${q.Type==='Time out'?' · '+esc(q['From Time'])+' to '+esc(q['To Time']):' · '+esc(q.Days)+' day(s)'}
-      ${Number(q['Notice Days'])<Number(D.settings['Leave Notice Days']||2)&&q.Type!=='Time out'?pill('Short notice: '+q['Notice Days']+' day(s)','p-warn'):''}</div>
+      ${/Short/.test(q.Flags||'')||(Number(q['Notice Days'])<Number(D.settings['Leave Notice Days']||2)&&q.Type!=='Time out')?pill('Short notice: '+q['Notice Days']+' day(s)','p-bad'):''}${q.Status==='Approved'&&q.Paid?pill(q.Paid==='No'?'Unpaid':'Paid',q.Paid==='No'?'p-warn':'p-ok'):''}</div>
       <div>${esc(q.Reason)}</div><div class="mute">Sent ${esc(q['Submitted At'])}${q['Decided At']?' · decided '+esc(q['Decided At']):''}${q['Admin Note']?' · note: '+esc(q['Admin Note']):''}</div>
-      ${q.Status==='Pending'?`<label for="n_${esc(q.ID)}">Note to staff (optional)</label><input id="n_${esc(q.ID)}"><p class="row"><button class="pri" data-dec="Approved" data-id="${esc(q.ID)}">Approve</button><button data-dec="Rejected" data-id="${esc(q.ID)}">Reject</button></p>`:''}</div>`;
+      ${q.Status==='Pending'?`<label for="n_${esc(q.ID)}">Note to staff (optional)</label><input id="n_${esc(q.ID)}"><p class="row"><button class="pri" data-dec="Approved" data-paid="Yes" data-id="${esc(q.ID)}">${q.Type==='Time out'?'Approve':'Approve (paid)'}</button>${q.Type!=='Time out'?`<button data-dec="Approved" data-paid="No" data-id="${esc(q.ID)}">Approve as unpaid</button>`:''}<button data-dec="Rejected" data-id="${esc(q.ID)}">Reject</button></p>`:''}</div>`;
     body=`<h2>Waiting for you (${p.length})</h2>${p.map(card).join('')||'<p class="mute">Nothing waiting.</p>'}<h2>Decided in this period</h2>${range}${o.map(card).join('')||'<p class="mute">None.</p>'}`;
   }
   if(tab==='stamps'){
@@ -282,28 +308,74 @@ function renderAdmin(){
       <h2>Salary sheet, ${esc(P.month)}</h2><div class="scroll"><table><thead><tr><th>Employee</th><th class="n">Monthly salary</th><th class="n">Days in month</th><th class="n">Present</th><th class="n">Half</th><th class="n">Paid leave</th><th class="n">Unpaid</th><th class="n">Sat/Hol</th><th class="n">Absent</th><th class="n">Days paid</th><th class="n">Earned</th><th class="n">Advance</th><th class="n">Other ded.</th><th class="n">Net pay</th><th></th></tr></thead><tbody>
       ${P.rows.map((r,i)=>`<tr><td>${esc(r.Employee)}</td><td class="n">${money(r['Monthly Salary'])||'<span class="mute">set</span>'}</td><td class="n">${r['Days in Month']}</td><td class="n">${r.Present}</td><td class="n">${r['Half Day']}</td><td class="n">${r['Paid Leave']}</td><td class="n">${r['Unpaid Leave']}</td><td class="n">${r.Saturday+r.Holiday}</td><td class="n">${r.Absent}</td><td class="n"><b>${r['Days Paid']}</b></td><td class="n">${money(r['Earned Salary'])}</td><td class="n">${money(r.Advance)}</td><td class="n">${money(r['Other Deductions'])}</td><td class="n"><b>${money(r['Net Pay'])}</b></td><td><button data-edit="${i}">Edit</button></td></tr>`).join('')}
       <tr><th>Total</th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th class="n">${money(tot('Earned Salary'))}</th><th class="n">${money(tot('Advance'))}</th><th class="n">${money(tot('Other Deductions'))}</th><th class="n">${money(tot('Net Pay'))}</th><th></th></tr></tbody></table></div>
-      <p class="mute">Days paid = present + half days × 0.5 + paid/sick leave + Saturdays + holidays. Earned = monthly salary ÷ days in month × days paid. Add public holidays in the Holidays tab of the Google Sheet. Put SSF, tax or other cuts under Other deductions.</p>`;
+      <p class="mute">Days paid = present + half days × 0.5 + paid leave + Saturdays + holidays. Leave is paid unless you approved it as unpaid. Earned = monthly salary ÷ days in month × days paid. Mark public holidays under Settings & holidays. Put SSF, tax or other cuts under Other deductions.</p>`;
+    }
+  }
+  if(tab==='settings'){
+    const S=state.set;
+    if(!S){ body='<p class="mute">Loading settings…</p>'; setTimeout(()=>loadSet(),0); }
+    else{
+      const v=k=>esc(S.settings[k]??''), days=['Saturday','Sunday','Friday','None'];
+      body=`<p class="mute">Fiscal year ${esc(S.fy)} (Shrawan to Ashadh), using the Nepali (BS) calendar.</p>
+      <form class="panel" id="sf"><h2 style="margin-top:0">Office time</h2>
+      <div class="row"><div><label for="s1">Office starts</label><input type="time" id="s1" value="${v('Office Start Time')}"></div><div><label for="s2">Office ends</label><input type="time" id="s2" value="${v('Office End Time')}"></div><div><label for="s3">Late after (minutes)</label><input type="number" min="0" id="s3" value="${v('Late After (minutes)')}"></div></div>
+      <div class="row"><div><label for="s4">Weekly holiday</label><select id="s4">${days.map(x=>`<option ${x===S.settings['Weekly Off Day']?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="s5">Leave notice (days)</label><input type="number" min="0" id="s5" value="${v('Leave Notice Days')}"></div><div><label for="s6">Flag after (times a month)</label><input type="number" min="1" id="s6" value="${v('Repeat Flag Count')}"></div></div>
+      <h2>Office location</h2><div class="row"><div><label for="s7">Latitude</label><input id="s7" inputmode="decimal" value="${v('Office Latitude')}"></div><div><label for="s8">Longitude</label><input id="s8" inputmode="decimal" value="${v('Office Longitude')}"></div><div><label for="s9">Allowed distance (m)</label><input type="number" id="s9" value="${v('Office Radius (m)')}"></div></div>
+      <p class="row"><button type="button" id="here">Use my current location</button><button class="pri">Save settings</button></p></form>
+      <form class="panel" id="hf"><h2 style="margin-top:0">Holidays</h2><p class="mute">Holidays are paid days off and nobody is marked absent.</p>
+      <div class="row"><div><label for="h1">Date</label><input type="date" id="h1" required></div><div><label for="h2">Holiday name</label><input id="h2" placeholder="e.g. Dashain" required></div><div style="align-self:end"><button class="pri" style="width:100%">Add holiday</button></div></div></form>
+      <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>BS date</th><th>Holiday</th><th></th></tr></thead><tbody>
+      ${S.holidays.map(h=>`<tr><td>${esc(fmtD(h.date))} ${esc(h.date.slice(0,4))}</td><td>${esc(h.bs)} (${esc(h.month)})</td><td>${esc(h.name)}</td><td><button data-delh="${esc(h.date)}">Remove</button></td></tr>`).join('')||'<tr><td colspan="4">No holidays added yet.</td></tr>'}</tbody></table></div>`;
     }
   }
   if(tab==='staff'){
-    body=`<h2>Staff logins</h2><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Starting PIN</th><th></th></tr></thead><tbody>
-    ${D.staff.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.initialPin?`<b>${esc(s.initialPin)}</b> <span class="mute">(not changed yet)</span>`:'<span class="mute">Changed by staff</span>'}</td><td><button data-reset="${esc(s.name)}">Reset PIN</button></td></tr>`).join('')}</tbody></table></div>
-    <p class="mute">Give each person their starting PIN. They set their own on first login. To add or remove staff, edit the Staff tab of the Google Sheet.</p>
-    <p><button id="cp">Change my own PIN</button></p>`;
+    const L=state.staff;
+    if(!L){ body='<p class="mute">Loading staff…</p>'; setTimeout(()=>loadStaff(),0); }
+    else{
+      const act=L.staff.filter(x=>x.active), old=L.staff.filter(x=>!x.active), adm=(D.admin||[])[0];
+      body=`<form class="panel" id="salf"><h2 style="margin-top:0">Staff and monthly salary</h2><p class="mute">Change any salary (for example after an appraisal) and save all at once. Payroll uses the new salary from now on, and every change is kept in the Salary History tab of your sheet.</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Designation</th><th>Monthly salary (NPR)</th><th>Starting PIN</th><th></th></tr></thead><tbody>
+      ${act.map((x,i)=>`<tr><td><b>${esc(x.name)}</b></td><td><input data-des="${i}" value="${esc(x.designation)}" aria-label="Designation"></td><td><input data-sal="${i}" type="number" min="0" step="100" value="${x.salary||''}" aria-label="Salary"></td>
+        <td>${x.initialPin?`<b>${esc(x.initialPin)}</b> <span class="mute">(not changed yet)</span>`:'<span class="mute">Set by staff</span>'}</td>
+        <td><button type="button" data-reset="${esc(x.name)}">Reset PIN</button> <button type="button" data-rm="${esc(x.name)}">Remove</button></td></tr>`).join('')||'<tr><td colspan="5">No staff yet.</td></tr>'}</tbody></table></div>
+      <label for="salnote">Reason for change (optional)</label><input id="salnote" placeholder="e.g. Appraisal Shrawan 2083">
+      <p><button class="pri">Save all salaries</button></p></form>
+      <form class="panel" id="addf"><h2 style="margin-top:0">Add a staff member</h2>
+      <div class="row"><div><label for="a1">Full name</label><input id="a1" required></div><div><label for="a2">Designation</label><input id="a2" placeholder="e.g. Audit assistant"></div><div><label for="a3">Monthly salary (NPR)</label><input id="a3" type="number" min="0" step="100"></div></div>
+      <p><button class="pri">Add and create PIN</button></p></form>
+      ${old.length?`<div class="panel"><h2 style="margin-top:0">Removed staff</h2><p class="mute">They can't log in. Their past attendance stays for records and payroll.</p>${old.map(x=>`<p>${esc(x.name)} <button data-restore="${esc(x.name)}">Restore</button></p>`).join('')}</div>`:''}
+      ${L.history.length?`<h2>Salary changes</h2><div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Employee</th><th class="n">Old</th><th class="n">New</th><th>Note</th></tr></thead><tbody>${L.history.map(h=>`<tr><td>${esc(h['Changed At'])}</td><td>${esc(h.Employee)}</td><td class="n">${esc(h['Old Salary'])}</td><td class="n">${esc(h['New Salary'])}</td><td>${esc(h.Note)}</td></tr>`).join('')}</tbody></table></div>`:''}
+      <div class="panel"><h2 style="margin-top:0">Your admin login</h2><p>Log in as <b>${esc(adm?.name||'Admin')}</b>. ${adm?.initialPin?`Your starting PIN is <b>${esc(adm.initialPin)}</b>. Please change it.`:''}</p><p><button id="cp">Change my own PIN</button></p></div>`;
+    }
   }
   app.innerHTML=head+body; bindAdmin();
 }
 
+async function loadStaff(){ await run(null,async()=>{ state.staff=await api('staffList'); if(tab==='staff') renderAdmin(); }); }
+async function loadSet(){ await run(null,async()=>{ state.set=await api('getSettings'); if(tab==='settings') renderAdmin(); }); }
 async function loadPay(month){ await run(null,async()=>{ state.pay=await api('payroll',{month:month||state.pay?.month}); if(tab==='payroll') renderAdmin(); }); }
 
 function bindAdmin(){
-  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{ tab=b.dataset.tab; store.set('gra_tab',tab); if(tab==='payroll') state.pay=null; renderAdmin(); });
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{ tab=b.dataset.tab; store.set('gra_tab',tab); if(tab==='payroll') state.pay=null; if(tab==='settings') state.set=null; if(tab==='staff') state.staff=null; if(tab==='today') await run(null,()=>loadAdmin()); renderAdmin(); });
   const rg=$('#rg'); if(rg){ $('#fm').onchange=()=>{const [a,b]=$('#fm').value.split('|'); if(a){$('#f1').value=a;$('#f2').value=b;}}; rg.onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{await loadAdmin($('#f1').value,$('#f2').value);renderAdmin()})}; }
-  app.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>run(b,async()=>{ await api('decide',{id:b.dataset.id,decision:b.dataset.dec,note:$('#n_'+b.dataset.id)?.value||''}); toast(b.dataset.dec); await loadAdmin(); renderAdmin(); }));
+  app.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>run(b,async()=>{ await api('decide',{id:b.dataset.id,decision:b.dataset.dec,paid:b.dataset.paid||'Yes',note:$('#n_'+b.dataset.id)?.value||''}); toast(b.dataset.dec); await loadAdmin(); renderAdmin(); }));
   app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>run(b,async()=>{ const r=await api('review',{id:b.dataset.id,review:b.dataset.rev}); patchStamp(r.stamp); renderAdmin(); }));
   app.querySelectorAll('[data-att]').forEach(s=>s.onchange=()=>run(null,async()=>{ const r=await api('review',{id:s.dataset.att,attendance:s.value}); patchStamp(r.stamp); toast('Saved'); }));
-  app.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>run(b,async()=>{ const r=await api('resetPin',{name:b.dataset.reset}); toast('New starting PIN for '+b.dataset.reset+': '+r.pin); await loadAdmin(); renderAdmin(); }));
+  app.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>run(b,async()=>{ const r=await api('resetPin',{name:b.dataset.reset}); toast('New starting PIN for '+b.dataset.reset+': '+r.pin); state.staff=await api('staffList'); renderAdmin(); }));
+  const salf=$('#salf'); if(salf){
+    const act=state.staff.staff.filter(x=>x.active);
+    salf.onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{ state.staff=await api('saveSalaries',{note:$('#salnote').value,rows:act.map((x,i)=>({name:x.name,salary:app.querySelector(`[data-sal="${i}"]`).value,designation:app.querySelector(`[data-des="${i}"]`).value}))}); state.pay=null; toast('Salaries saved'); renderAdmin(); })};
+    $('#addf').onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{ const r=await api('addStaff',{name:$('#a1').value,designation:$('#a2').value,salary:$('#a3').value}); state.staff=r; toast('Added. Starting PIN: '+r.pin); await loadAdmin(); renderAdmin(); })};
+    app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>confirmBox('Remove '+b.dataset.rm+'? They will not be able to log in. Past records are kept.',()=>run(b,async()=>{ state.staff=await api('setActive',{name:b.dataset.rm,active:false}); await loadAdmin(); renderAdmin(); })));
+  }
+  app.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>run(b,async()=>{ state.staff=await api('setActive',{name:b.dataset.restore,active:true}); await loadAdmin(); renderAdmin(); }));
   const cp=$('#cp'); if(cp) cp.onclick=()=>pinDialog(false);
+  const sf=$('#sf'); if(sf){
+    $('#here').onclick=()=>run($('#here'),async()=>{ const L=await getLocation(); if(L.lat){ $('#s7').value=L.lat.toFixed(6); $('#s8').value=L.lng.toFixed(6); toast('Location filled in. Tap Save settings.'); } });
+    sf.onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{ state.set=await api('saveSettings',{values:{'Office Start Time':$('#s1').value,'Office End Time':$('#s2').value,'Late After (minutes)':$('#s3').value,'Weekly Off Day':$('#s4').value,'Leave Notice Days':$('#s5').value,'Repeat Flag Count':$('#s6').value,'Office Latitude':$('#s7').value,'Office Longitude':$('#s8').value,'Office Radius (m)':$('#s9').value}}); state.dash.settings=state.set.settings; toast('Settings saved'); renderAdmin(); })};
+    $('#hf').onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{ state.set=await api('saveHoliday',{date:$('#h1').value,name:$('#h2').value}); toast('Holiday added'); state.pay=null; renderAdmin(); })};
+    app.querySelectorAll('[data-delh]').forEach(b=>b.onclick=()=>run(b,async()=>{ state.set=await api('deleteHoliday',{date:b.dataset.delh}); state.pay=null; renderAdmin(); }));
+  }
   const csvS=$('#csvS'); if(csvS) csvS.onclick=()=>download('stamps_'+state.dash.from+'_to_'+state.dash.to+'.csv',toCSV(state.dash.stamps,['Date','BS Date','Employee','Check In','Check Out','Hours','Attendance','Client','Work Done','Work Status','Remarks','Flags','Review','In Map','Out Map','Admin Note']));
   const pm=$('#pm'); if(pm) pm.onchange=()=>{ state.pay=null; renderAdmin(); loadPay(pm.value); };
   const csvP=$('#csvP'); if(csvP) csvP.onclick=()=>download('payroll_'+state.pay.month.replace(' ','_')+'.csv',toCSV(state.pay.rows,['Employee','BS Month','Monthly Salary','Days in Month','Present','Half Day','Paid Leave','Unpaid Leave','Saturday','Holiday','Absent','Days Worked','Days Paid','Earned Salary','Advance','Other Deductions','Net Pay','Hours','Completed','In Progress','Pending','Clients Served','Remarks']));
@@ -311,6 +383,7 @@ function bindAdmin(){
   const prP=$('#prP'); if(prP) prP.onclick=()=>printSheet(true);
   app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editPay(state.pay.rows[+b.dataset.edit]));
 }
+function confirmBox(text,yes){ $('#dlgBody').innerHTML=`<p>${esc(text)}</p><p class="row"><button type="button" id="cn">Cancel</button><button type="button" class="pri" id="cy">Yes, remove</button></p>`; const d=$('#dlg'); d.showModal(); $('#cn').onclick=()=>d.close(); $('#cy').onclick=()=>{d.close();yes()}; }
 function patchStamp(s){ const i=state.dash.stamps.findIndex(x=>x.ID===s.ID); if(i>=0) state.dash.stamps[i]=s; }
 
 function editPay(r){
